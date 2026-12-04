@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PocketCam – HP jadi webcam</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#f4f5fa;--card:#fff;--tx:#14162a;--mu:#6b6f8a;--ln:#e2e4f0;--ac:#6d5efc;--ac2:#00c2ff;--ok:#12b76a;--bad:#f04438}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b0c16;--card:#151729;--tx:#eef0ff;--mu:#9296b5;--ln:#262a45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{max-width:620px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:8px}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.4px;display:flex;gap:8px;align-items:center}
+.logo i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--ac),var(--ac2));position:relative}
+.logo i:after{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff}
+.pill{font-size:12px;padding:5px 11px;border-radius:99px;background:var(--card);border:1px solid var(--ln);color:var(--mu);display:flex;gap:6px;align-items:center}
+.pill b{width:8px;height:8px;border-radius:50%;background:var(--mu);flex:none}
+.pill.on b{background:var(--ok);box-shadow:0 0 0 4px #12b76a33}.pill.err b{background:var(--bad)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 4px;font-size:17px}p.s{margin:0 0 12px;color:var(--mu);font-size:13.5px}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.role{border:1px solid var(--ln);background:var(--card);border-radius:18px;padding:20px 14px;text-align:center;cursor:pointer;color:var(--tx);font:inherit;transition:transform .15s,border-color .15s}
+.role:hover{transform:translateY(-3px);border-color:var(--ac)}.role span{font-size:34px;display:block;margin-bottom:6px}.role b{display:block}.role small{color:var(--mu)}
+.b{border:0;border-radius:12px;padding:11px 16px;font:600 14px -apple-system,"Segoe UI",sans-serif;color:#fff;background:linear-gradient(135deg,var(--ac),var(--ac2));cursor:pointer}
+.b:active{transform:scale(.97)}.b.g{background:transparent;color:var(--tx);border:1px solid var(--ln)}.b:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+label{display:block;font-size:12.5px;color:var(--mu);margin:10px 0 4px}
+select,input[type=text]{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:9px 10px;font:inherit}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.big{font:800 40px ui-monospace,Consolas,monospace!important;letter-spacing:12px;text-align:center;padding:10px 0 10px 12px!important}
+.stage{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:16/9;margin-bottom:14px;border:1px solid var(--ln)}
+.stage video{width:100%;height:100%;object-fit:contain;display:block}
+.hud{position:absolute;left:10px;top:10px;font:600 11.5px ui-monospace,Consolas,monospace;color:#fff;background:#000a;padding:4px 9px;border-radius:8px}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa;font-size:13px;text-align:center;padding:20px}
+ol{margin:0;padding-left:20px;color:var(--mu);font-size:13.5px}ol li{margin:4px 0}ol b{color:var(--tx)}
+.hide{display:none!important}
+.clean header,.clean #pick,.clean .ctl{display:none}.clean .wrap{max-width:none;padding:0}.clean .stage{border-radius:0;border:0;margin:0;height:100vh;aspect-ratio:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo"><i></i>PocketCam</div><div class="pill" id="st"><b></b><span>Belum terhubung</span></div></header>
+
+<section id="pick">
+ <div class="card"><h2>Pilih peran perangkat ini</h2><p class="s">Buka halaman ini di HP dan di PC, lalu pilih peran masing-masing. Video langsung antar perangkat (WebRTC), server hanya dipakai untuk mempertemukan kode 4 digit.</p>
+ <div class="roles"><button class="role" data-r="cam"><span>📱</span><b>Kamera</b><small>Ini HP</small></button><button class="role" data-r="rx"><span>🖥️</span><b>Penerima</b><small>Ini PC</small></button></div></div>
+ <div class="card"><h2>Syarat</h2><ol><li>HP dan PC di <b>Wi-Fi yang sama</b> (5 GHz lebih baik).</li><li>Di iPhone buka lewat <b>Safari</b> dan izinkan kamera.</li><li>Halaman harus dibuka lewat <b>https://</b>.</li></ol></div>
+</section>
+
+<section id="cam" class="hide">
+ <div class="stage"><video id="pv" playsinline muted autoplay></video><div class="hud" id="chud">Pratinjau</div><div class="empty" id="cempty">Tekan “Nyalakan kamera”</div></div>
+ <div class="card"><h2>1 · Pengaturan kamera</h2>
+  <div class="grid">
+   <div><label>Kamera</label><select id="face"><option value="environment">Belakang (terbaik)</option><option value="user">Depan</option></select></div>
+   <div><label>Resolusi</label><select id="res"><option value="3840x2160">4K (3840×2160)</option><option value="1920x1080" selected>1080p</option><option value="1280x720">720p</option></select></div>
+   <div><label>Frame rate</label><select id="fps"><option>60</option><option selected>30</option><option>24</option></select></div>
+   <div><label>Bitrate maks: <span id="brv">12</span> Mbps</label><input type="range" id="br" min="3" max="30" value="12"></div>
+  </div>
+  <div class="row"><button class="b" id="go">Nyalakan kamera</button></div></div>
+ <div class="card"><h2>2 · Masukkan kode dari PC</h2><p class="s">PC menampilkan 4 angka. Ketik di sini.</p>
+  <input type="text" id="code" class="big" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+  <div class="row"><button class="b" id="auto" disabled>Sambungkan</button><button class="b g" id="stop" disabled>Putuskan</button></div></div>
+</section>
+
+<section id="rx" class="hide">
+ <div class="stage" id="stage"><video id="rv" playsinline autoplay muted></video><div class="hud" id="rhud">Menunggu video…</div><div class="empty" id="rempty">Belum ada video masuk</div></div>
+ <div class="card ctl"><h2>1 · Buat kode</h2><p class="s">Tekan tombol, lalu ketik 4 angka ini di HP.</p><div class="big" id="rcode" style="text-align:center">––––</div><div class="row"><button class="b" id="mkc">Buat kode 4 digit</button></div></div>
+ <div class="card ctl"><h2>Kontrol tampilan</h2>
+  <div class="grid"><div><label>Kecerahan</label><input type="range" id="bri" min="60" max="150" value="100"></div><div><label>Kontras</label><input type="range" id="con2" min="60" max="150" value="100"></div></div>
+  <div class="row"><button class="b g" id="mir">Cermin</button><button class="b g" id="fs">Layar penuh</button><button class="b g" id="pip">Jendela mengambang</button><button class="b g" id="cln">Mode bersih</button></div></div>
+ <div class="card ctl"><h2>Pakai di Zoom / Teams / Meet</h2><p class="s">Browser tidak bisa membuat kamera virtual sendiri. Pakai OBS Studio (gratis):</p>
+  <ol><li>Tekan <b>Mode bersih</b> (Esc untuk keluar), lalu <b>F11</b>.</li><li>Di OBS tambah <b>Window Capture</b> ke jendela ini.</li><li>Klik <b>Start Virtual Camera</b>, lalu pilih “OBS Virtual Camera” di aplikasi meeting.</li></ol></div>
+</section>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let peer=null,call=null,stream=null,wl=null,rxPrev=0,rxT=0;
+const PREFIX="pocketcam-";
+function status(t,c){const e=$("st");e.className="pill "+(c||"");e.querySelector("span").textContent=t}
+function need(){if(typeof Peer==="undefined"){status("Pustaka PeerJS gagal dimuat","err");return false}return true}
+function watch(pc){pc.oniceconnectionstatechange=()=>{const s=pc.iceConnectionState;
+  if(s==="connected"||s==="completed")status("Terhubung","on");
+  else if(s==="checking")status("Menyambung…");
+  else if(s==="failed"||s==="disconnected"||s==="closed")status("Terputus","err")}}
+
+document.querySelectorAll(".role").forEach(b=>b.onclick=()=>{$("pick").classList.add("hide");$(b.dataset.r).classList.remove("hide")});
+$("br").oninput=()=>$("brv").textContent=$("br").value;
+$("code").oninput=e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,4);
+
+/* ---------- Kamera (HP) ---------- */
+$("go").onclick=async()=>{
+  try{
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    const [w,h]=$("res").value.split("x").map(Number),f=+$("fps").value;
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:$("face").value},width:{ideal:w},height:{ideal:h},frameRate:{ideal:f}}});
+    stream.getVideoTracks()[0].contentHint="detail";
+    $("pv").srcObject=stream;$("cempty").classList.add("hide");
+    const s=stream.getVideoTracks()[0].getSettings();
+    $("chud").textContent=`${s.width}×${s.height} @ ${Math.round(s.frameRate||0)}fps`;
+    $("auto").disabled=false;status("Kamera aktif");
+    try{wl=await navigator.wakeLock.request("screen")}catch(e){}
+  }catch(e){
+    const n=e&&e.name||"Error";status("Kamera gagal: "+n,"err");$("cempty").classList.remove("hide");
+    $("cempty").textContent=n==="NotAllowedError"?"Akses kamera diblokir. Izinkan kamera untuk situs ini di Pengaturan Safari dan buka langsung di Safari.":n==="NotFoundError"?"Kamera tidak ditemukan.":n==="OverconstrainedError"?"Resolusi atau fps tidak didukung. Turunkan ke 1080p/30fps.":(e.message||n);
+  }
+};
+function endCam(){if(call)call.close();if(peer)peer.destroy();call=peer=null;$("stop").disabled=true;$("auto").disabled=!stream}
+$("stop").onclick=()=>{endCam();status("Terputus")};
+$("auto").onclick=()=>{
+  if(!need())return;
+  const code=$("code").value;if(code.length!==4){status("Masukkan 4 angka","err");return}
+  endCam();status("Menghubungi PC…");$("auto").disabled=true;
+  peer=new Peer();
+  peer.on("error",e=>{status(e.type==="peer-unavailable"?"Kode tidak ditemukan di PC":"Error: "+e.type,"err");$("auto").disabled=false});
+  peer.on("open",()=>{
+    call=peer.call(PREFIX+code,stream);if(!call){status("Gagal memanggil","err");return}
+    $("stop").disabled=false;
+    const pc=call.peerConnection;watch(pc);
+    pc.addEventListener("iceconnectionstatechange",async()=>{
+      if(pc.iceConnectionState!=="connected"&&pc.iceConnectionState!=="completed")return;
+      try{const snd=pc.getSenders().find(x=>x.track&&x.track.kind==="video"),p=snd.getParameters();
+        if(!p.encodings||!p.encodings.length)p.encodings=[{}];
+        p.encodings[0].maxBitrate=$("br").value*1e6;p.degradationPreference="maintain-resolution";await snd.setParameters(p)}catch(e){}
+    });
+    call.on("close",()=>status("Terputus","err"));
+  });
+};
+
+/* ---------- Penerima (PC) ---------- */
+function newCode(){
+  if(!need())return;
+  if(peer)peer.destroy();
+  const code=String(1000+Math.floor(Math.random()*9000));
+  peer=new Peer(PREFIX+code);
+  peer.on("open",()=>{$("rcode").textContent=code;status("Menunggu HP…")});
+  peer.on("error",e=>{if(e.type==="unavailable-id")newCode();else status("Error: "+e.type,"err")});
+  peer.on("call",c=>{
+    call=c;c.answer();watch(c.peerConnection);
+    c.on("stream",s=>{$("rv").srcObject=s;$("rempty").classList.add("hide")});
+    c.on("close",()=>status("HP terputus","err"));
+  });
+}
+$("mkc").onclick=newCode;
+setInterval(async()=>{
+  if(!call||!call.peerConnection||$("rx").classList.contains("hide"))return;
+  const r=await call.peerConnection.getStats();
+  r.forEach(x=>{if(x.type==="inbound-rtp"&&x.kind==="video"){
+    const kb=rxT?((x.bytesReceived-rxPrev)*8/(x.timestamp-rxT)/1000):0;rxPrev=x.bytesReceived;rxT=x.timestamp;
+    $("rhud").textContent=`${x.frameWidth||0}×${x.frameHeight||0} @ ${Math.round(x.framesPerSecond||0)}fps · ${kb.toFixed(1)} Mbps`}});
+},1000);
+const fx=()=>$("rv").style.filter=`brightness(${$("bri").value}%) contrast(${$("con2").value}%)`;
+$("bri").oninput=fx;$("con2").oninput=fx;
+let mir=false;$("mir").onclick=()=>{mir=!mir;$("rv").style.transform=mir?"scaleX(-1)":""};
+$("fs").onclick=()=>($("stage").requestFullscreen||$("stage").webkitRequestFullscreen).call($("stage"));
+$("pip").onclick=async()=>{try{await $("rv").requestPictureInPicture()}catch(e){status("PiP tidak didukung","err")}};
+$("cln").onclick=()=>document.body.classList.add("clean");
+addEventListener("keydown",e=>{if(e.key==="Escape")document.body.classList.remove("clean")});
+</script>
+</body>
+</html>
