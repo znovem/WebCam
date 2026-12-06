@@ -71,8 +71,10 @@ ol{margin:0;padding-left:20px;color:var(--mu);font-size:13.5px}ol li{margin:4px 
  <div class="card ctl"><h2>Kontrol tampilan</h2>
   <div class="grid"><div><label>Kecerahan</label><input type="range" id="bri" min="60" max="150" value="100"></div><div><label>Kontras</label><input type="range" id="con2" min="60" max="150" value="100"></div></div>
   <div class="row"><button class="b g" id="mir">Cermin</button><button class="b g" id="fs">Layar penuh</button><button class="b g" id="pip">Jendela mengambang</button><button class="b g" id="cln">Mode bersih</button></div></div>
- <div class="card ctl"><h2>Pakai di Zoom / Teams / Meet</h2><p class="s">Browser tidak bisa membuat kamera virtual sendiri. Pakai OBS Studio (gratis):</p>
-  <ol><li>Tekan <b>Mode bersih</b> (Esc untuk keluar), lalu <b>F11</b>.</li><li>Di OBS tambah <b>Window Capture</b> ke jendela ini.</li><li>Klik <b>Start Virtual Camera</b>, lalu pilih “OBS Virtual Camera” di aplikasi meeting.</li></ol></div>
+ <div class="card ctl"><h2>Kamera virtual Windows (ProPresenter)</h2><p class="s" id="vcs">Jalankan <b>start.bat</b> di PC. Begitu video HP masuk, otomatis dikirim ke kamera virtual “OBS Virtual Camera”.</p>
+  <label>Kualitas JPEG ke kamera virtual</label><select id="vq"><option value="0.92">Tinggi</option><option value="0.85" selected>Sedang</option><option value="0.7">Rendah</option></select>
+  <div class="row"><button class="b" id="vc">Hubungkan sekarang</button></div>
+  <p class="s" style="margin-top:12px">Jaga jendela browser ini tetap terlihat (jangan di-minimize). Jika video berhenti, tekan <b>Jendela mengambang</b> agar tetap berjalan.</p></div>
 </section>
 </div>
 
@@ -141,7 +143,7 @@ function newCode(){
   peer.on("error",e=>{if(e.type==="unavailable-id")newCode();else status("Error: "+e.type,"err")});
   peer.on("call",c=>{
     call=c;c.answer();watch(c.peerConnection);
-    c.on("stream",s=>{$("rv").srcObject=s;$("rempty").classList.add("hide")});
+    c.on("stream",s=>{$("rv").srcObject=s;$("rempty").classList.add("hide");vcConnect()});
     c.on("close",()=>status("HP terputus","err"));
   });
 }
@@ -160,6 +162,26 @@ $("fs").onclick=()=>($("stage").requestFullscreen||$("stage").webkitRequestFulls
 $("pip").onclick=async()=>{try{await $("rv").requestPictureInPicture()}catch(e){status("PiP tidak didukung","err")}};
 $("cln").onclick=()=>document.body.classList.add("clean");
 addEventListener("keydown",e=>{if(e.key==="Escape")document.body.classList.remove("clean")});
+
+/* ---------- Kirim ke kamera virtual (program PC lokal) ---------- */
+let vws=null,vbusy=false;
+const vcv=$("rv"),vcc=document.createElement("canvas"),vcx=vcc.getContext("2d");
+function vcConnect(){
+  if(vws&&vws.readyState<=1)return;
+  vws=new WebSocket("ws://127.0.0.1:8765");
+  vws.onopen=()=>{$("vcs").textContent="Tersambung ke kamera virtual. Di ProPresenter pilih “OBS Virtual Camera”.";vcLoop()};
+  vws.onclose=()=>{$("vcs").textContent="Program PC belum jalan. Jalankan start.bat, lalu tekan Hubungkan sekarang."};
+  vws.onerror=()=>{};
+}
+function vcLoop(){
+  if(!vws||vws.readyState!==1)return;
+  if(vcv.videoWidth&&!vbusy&&vws.bufferedAmount<3e6){
+    vbusy=true;vcc.width=vcv.videoWidth;vcc.height=vcv.videoHeight;vcx.drawImage(vcv,0,0);
+    vcc.toBlob(b=>{if(b&&vws&&vws.readyState===1)vws.send(b);vbusy=false},"image/jpeg",+$("vq").value);
+  }
+  vcv.requestVideoFrameCallback?vcv.requestVideoFrameCallback(vcLoop):setTimeout(vcLoop,33);
+}
+$("vc").onclick=vcConnect;
 </script>
 </body>
 </html>
